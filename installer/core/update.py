@@ -86,45 +86,60 @@ def _github_release_to_feed(release: dict, cfg: dict, api: str) -> dict:
     version = tag.lstrip("vV")
     assets = release.get("assets") or []
     by_name = {a.get("name"): a for a in assets if isinstance(a, dict)}
+    def _tarball_asset() -> dict:
+        pattern = cfg.get("assetPattern") or "driftwm-rice-v{version}.tar.zst"
+        wanted = pattern.format(version=version)
+        asset = by_name.get(wanted)
+        if not asset:
+            for name, a in by_name.items():
+                if name and name.endswith(".tar.zst"):
+                    asset = a
+                    break
+        if not asset:
+            raise UpdateError(f"release {tag} has no .tar.zst asset")
+        return asset
+
+    def _sha_from_checksums(asset_name: str | None) -> str | None:
+        checksum_asset = by_name.get(cfg.get("checksumAsset") or "SHA256SUMS")
+        if not checksum_asset:
+            return None
+        try:
+            text = _http_get(checksum_asset["browser_download_url"]).decode("utf-8", "replace")
+            for line in text.splitlines():
+                parts = line.strip().split()
+                if len(parts) >= 2 and parts[1].lstrip("*") == asset_name:
+                    return parts[0].lower()
+        except Exception:
+            pass
+        return None
+
     latest_asset = cfg.get("latestAsset") or "latest.json"
     if latest_asset in by_name:
         try:
             data = _http_get_json(by_name[latest_asset]["browser_download_url"])
             if isinstance(data, dict):
                 feed = _normalize_feed(data, f"github:{cfg.get('githubRepo')}")
-                if not feed.get("sha256") or not feed.get("tarballUrl"):
-                    # fill missing pieces from release assets
-                    pass
-                return feed
+                missing_url = not feed.get("tarballUrl")
+                missing_sha = not feed.get("sha256")
+                if missing_url or missing_sha:
+                    asset = _tarball_asset()
+                    if missing_url:
+                        feed["tarballUrl"] = asset.get("browser_download_url")
+                    if missing_sha:
+                        feed["sha256"] = (
+                            (asset.get("digest") or "").replace("sha256:", "").lower()
+                            or _sha_from_checksums(asset.get("name"))
+                        )
+                if feed.get("tarballUrl") and feed.get("sha256"):
+                    return feed
         except Exception:
             pass
-    pattern = cfg.get("assetPattern") or "driftwm-rice-v{version}.tar.zst"
-    wanted = pattern.format(version=version)
-    asset = by_name.get(wanted)
-    if not asset:
-        for name, a in by_name.items():
-            if name and name.endswith(".tar.zst"):
-                asset = a
-                break
-    if not asset:
-        raise UpdateError(f"release {tag} has no .tar.zst asset")
-    sha = None
-    checksum_asset = by_name.get(cfg.get("checksumAsset") or "SHA256SUMS")
-    if checksum_asset:
-        try:
-            text = _http_get(checksum_asset["browser_download_url"]).decode("utf-8", "replace")
-            target = asset.get("name")
-            for line in text.splitlines():
-                parts = line.strip().split()
-                if len(parts) >= 2 and parts[1].lstrip("*") == target:
-                    sha = parts[0].lower()
-                    break
-        except Exception:
-            pass
+    asset = _tarball_asset()
     feed = {
         "version": version,
         "tarballUrl": asset.get("browser_download_url"),
-        "sha256": (asset.get("digest") or "").replace("sha256:", "").lower() or sha,
+        "sha256": (asset.get("digest") or "").replace("sha256:", "").lower()
+                  or _sha_from_checksums(asset.get("name")),
         "notes": release.get("body") or "",
         "publishedAt": release.get("published_at"),
         "source": f"github:{cfg.get('githubRepo')}",

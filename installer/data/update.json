@@ -1,6 +1,6 @@
 {
   "feed": "github-releases",
-  "githubRepo": "OWNER/driftwm-rice",
+  "githubRepo": "jackb0back/driftwm-ws-rice",
   "channel": "stable",
   "assetPattern": "driftwm-rice-v{version}.tar.zst",
   "checksumAsset": "SHA256SUMS",

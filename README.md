@@ -9,6 +9,22 @@ settings file, optional agent/mouse bridges, and a persistent self-updater.
 Targets existing Arch-family (EndeavourOS / CachyOS / Arch) + driftwm
 installs. It **never installs or upgrades driftwm itself**.
 
+## Quick start
+
+```sh
+git clone https://github.com/jackb0back/driftwm-ws-rice.git
+cd driftwm-ws-rice
+./install.sh          # opens the GUI wizard (bootstraps quickshell if needed)
+```
+
+Or grab a release tarball directly:
+
+```sh
+curl -LO https://github.com/jackb0back/driftwm-ws-rice/releases/latest/download/driftwm-rice-v0.1.0.tar.zst
+tar --zstd -xf driftwm-rice-v0.1.0.tar.zst && cd driftwm-rice-v0.1.0
+./install.sh
+```
+
 ## Layout
 
 ```
@@ -82,9 +98,10 @@ driftwm-ws runtime data (`workspaces.json`, `pallet-commands.json`,
 `settings.json`), illogical-impulse `calendars.json` and unrelated keys, and
 user customizations in `driftwm/config.toml` via 3-way merge against the
 previous shipped defaults. Auto update check on launch is on (non-blocking);
-disable with `DRIFTWM_RICE_NO_UPDATE_CHECK=1`. Feed URL is
-`installer/data/update.json` (GitHub Releases placeholder until the repo is
-published). Override for tests/self-hosting with `DRIFTWM_RICE_UPDATE_FEED=<url or file://...>`.
+disable with `DRIFTWM_RICE_NO_UPDATE_CHECK=1`. The default feed is the
+[GitHub Releases](https://github.com/jackb0back/driftwm-ws-rice/releases) of
+this repo (`installer/data/update.json`). Override for tests/self-hosting
+with `DRIFTWM_RICE_UPDATE_FEED=<url or file://...>`.
 
 ```sh
 driftwm-rice                    # GUI (dashboard if installed)
