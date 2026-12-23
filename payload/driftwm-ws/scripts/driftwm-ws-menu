@@ -1,0 +1,169 @@
+#!/usr/bin/env python3
+"""driftwm-ws-menu: a rofi power menu over driftwm-ws workspaces.
+
+Search-and-run: jump, send the focused cluster, delete (native bookmark
+included), create (prompts for a name), and the tiling verbs. Read-only
+over the store file — every mutation goes through the driftwm-ws CLI, so
+this never races the single-writer rule. Expects rofi and python3.
+
+  driftwm-ws-menu            run the menu
+  driftwm-ws-menu --list     print the entry list (no rofi) — for testing
+
+Includes driftwm-native entries: your bookmarks (jumped via
+`go-to-bookmark`) and a home toggle.
+"""
+
+import json
+import os
+import subprocess
+import sys
+
+STORE = os.path.join(
+    os.environ.get("XDG_CONFIG_HOME", os.path.expanduser("~/.config")),
+    "driftwm-ws",
+    "workspaces.json",
+)
+WS = "driftwm-ws"
+
+
+def load_workspaces():
+    try:
+        with open(STORE) as f:
+            data = json.load(f)
+    except (OSError, json.JSONDecodeError):
+        return []
+    # accept both the versioned envelope and the legacy plain array
+    if isinstance(data, dict):
+        return data.get("workspaces", [])
+    return data if isinstance(data, list) else []
+
+
+def camera():
+    """Focused output's camera from driftwm's throttled state file."""
+    runtime = os.environ.get("XDG_RUNTIME_DIR", "")
+    if not runtime:
+        return (None, None)
+    path = os.path.join(runtime, "driftwm", "state")
+    try:
+        vals = {}
+        with open(path) as f:
+            for line in f:
+                key, _, val = line.strip().partition("=")
+                if key in ("x", "y"):
+                    vals[key] = float(val)
+        return (vals.get("x"), vals.get("y"))
+    except OSError:
+        return (None, None)
+
+
+def driftwm_bookmarks():
+    """Native bookmark names — driftwm's own store, jumped via its action.
+    Names the rofi line protocol can't carry faithfully (newlines, the
+    action delimiter, the inside-marker) are skipped rather than mangled
+    into broken lookups."""
+    try:
+        r = subprocess.run(
+            ["driftwm", "msg", "--json", "bookmark"],
+            capture_output=True, text=True, timeout=3,
+        )
+        names = sorted(json.loads(r.stdout)["Ok"]["Bookmarks"].keys())
+    except Exception:
+        return []
+    return [
+        n for n in names
+        if "\n" not in n and ":" not in n and "●" not in n
+    ]
+
+
+def journal_labels():
+    """(undo, redo) labels from the journal file — for menu previews."""
+    path = os.path.join(
+        os.environ.get("XDG_STATE_HOME", os.path.expanduser("~/.local/state")),
+        "driftwm-ws",
+        "journal.json",
+    )
+    try:
+        with open(path) as f:
+            j = json.load(f)
+        entries, idx = j.get("entries", []), j.get("index", 0)
+        undo = entries[idx - 1]["label"] if idx > 0 and idx <= len(entries) else None
+        redo = entries[idx]["label"] if idx < len(entries) else None
+        return undo, redo
+    except (OSError, KeyError, json.JSONDecodeError, ValueError):
+        return None, None
+
+
+def entries(workspaces, cam):
+    undo_label, redo_label = journal_labels()
+    out = []
+    if undo_label:
+        out.append(f"↶ undo: {undo_label}")
+    if redo_label:
+        out.append(f"↷ redo: {redo_label}")
+    out.append("+ new workspace…")
+    out.append("tile: master")
+    out.append("tile: grid")
+    for ws in workspaces:
+        inside = (
+            cam[0] is not None
+            and ws["cx"] - ws["w"] / 2 <= cam[0] <= ws["cx"] + ws["w"] / 2
+            and ws["cy"] - ws["h"] / 2 <= cam[1] <= ws["cy"] + ws["h"] / 2
+        )
+        mark = "●" if inside else " "
+        out.append(f"jump: {mark} {ws['name']}")
+        out.append(f"send:   {ws['name']}")
+        out.append(f"delete: {ws['name']}")
+    for name in driftwm_bookmarks():
+        out.append(f"bm: {name}")
+    out.append("home: toggle")
+    return out
+
+
+def act(selection):
+    action, _, rest = selection.partition(":")
+    rest = rest.replace("●", "").strip()
+    if action == "↶ undo":
+        run([WS, "undo"])
+    elif action == "↷ redo":
+        run([WS, "redo"])
+    elif action == "+ new workspace…":
+        name = rofi([""], "new workspace")
+        if name and name.strip():
+            run([WS, "workspace", "save", name.strip()])
+    elif action == "tile":
+        run([WS, "tile", rest])
+    elif action == "jump":
+        run([WS, "workspace", "jump", rest])
+    elif action == "send":
+        run([WS, "workspace", "send", rest, "--cluster"])
+    elif action == "delete":
+        run([WS, "workspace", "remove", rest])
+    elif action == "bm":
+        run(["driftwm", "msg", "action", f"go-to-bookmark {rest}"])
+    elif action == "home":
+        run(["driftwm", "msg", "action", "home-toggle"])
+
+
+def run(cmd):
+    subprocess.run(cmd, check=False)
+
+
+def rofi(lines, prompt):
+    r = subprocess.run(
+        ["rofi", "-dmenu", "-i", "-p", prompt],
+        input="\n".join(lines), text=True, capture_output=True,
+    )
+    return r.stdout.strip()
+
+
+def main():
+    if "--list" in sys.argv:
+        print("\n".join(entries(load_workspaces(), camera())))
+        return
+    selection = rofi(entries(load_workspaces(), camera()), "driftwm-ws")
+    if selection:
+        act(selection)
+
+
+if __name__ == "__main__":
+    main()

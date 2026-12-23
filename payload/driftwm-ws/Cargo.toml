@@ -1,0 +1,14 @@
+[package]
+name = "driftwm-ws"
+version = "0.1.0"
+edition = "2024"
+description = "Workspaces, viewport tiling, and a scratch area for driftwm, built on its IPC socket"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+driftwm-ws-pallet = { path = "driftwm-ws-pallet" }
+ureq = "2"
+
+[profile.release]
+strip = true

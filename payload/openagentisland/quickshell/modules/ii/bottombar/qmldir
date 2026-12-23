@@ -1,0 +1,6 @@
+module qs.modules.ii.bottombar
+BottomBar 1.0 BottomBar.qml
+BottomLeftIsland 1.0 BottomLeftIsland.qml
+BottomMiddleIsland 1.0 BottomMiddleIsland.qml
+BottomRightIsland 1.0 BottomRightIsland.qml
+StatRing 1.0 StatRing.qml

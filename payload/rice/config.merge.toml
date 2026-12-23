@@ -1,0 +1,108 @@
+# driftwm-rice — merge fragment (rice + generic desktop only).
+# The engine applies these keys without removing any user configuration.
+
+autostart = [
+    "~/.local/bin/qs-keep openagentisland &",
+    "~/.local/bin/qs-keep driftwm-ws &",
+]
+
+[effects]
+blur_radius = 4
+blur_strength = 0.9
+animate_blur_fps = 10
+
+[background]
+type = "shader"
+path = "{{HOME}}/.config/driftwm-ws/generated/bg-boxes.glsl"
+animate_fps = 30
+
+[keybindings]
+"mod+x" = "spawn qs -c driftwm-ws ipc call pallet open"
+"mod+s" = "spawn qs -c driftwm-ws ipc call pallet openWindows"
+"mod+space" = "spawn qs -c driftwm-ws ipc call pallet openFiles"
+"mod+alt+g" = "spawn qs -c driftwm-ws ipc call pallet openTiling"
+"mod+grave" = "spawn qs -c driftwm-ws ipc call driftwmPanel toggle"
+"mod+semicolon" = "spawn qs -c openagentisland ipc call sidebarRight toggle"
+"mod+b" = "spawn qs -c openagentisland ipc call sidebarRight toggle"
+"mod+l" = "spawn qs -c openagentisland ipc call notch toggleTab widgets"
+"mod+k" = "spawn qs -c openagentisland ipc call notch toggleTab todo"
+"mod+a" = "exec qs -c openagentisland ipc call bottomBar toggleLauncher"
+"mod+comma" = "spawn qs -c openagentisland ipc call mediaControls toggle"
+"mod+slash" = "spawn qs -c openagentisland ipc call region screenshot"
+"mod+down" = "spawn driftwm-ws nav down"
+"mod+up" = "spawn driftwm-ws nav up"
+"mod+left" = "spawn driftwm-ws nav left"
+"mod+right" = "spawn driftwm-ws nav right"
+"mod+alt+up" = "spawn driftwm-ws hop up"
+"mod+alt+down" = "spawn driftwm-ws hop down"
+"mod+alt+left" = "spawn driftwm-ws hop left"
+"mod+alt+right" = "spawn driftwm-ws hop right"
+"mod+ctrl+alt+up" = "spawn driftwm-ws move up"
+"mod+ctrl+alt+down" = "spawn driftwm-ws move down"
+"mod+ctrl+alt+left" = "spawn driftwm-ws move left"
+"mod+ctrl+alt+right" = "spawn driftwm-ws move right"
+"mod+ctrl+up" = "spawn driftwm-ws resize up"
+"mod+ctrl+down" = "spawn driftwm-ws resize down"
+"mod+ctrl+left" = "spawn driftwm-ws resize left"
+"mod+ctrl+right" = "spawn driftwm-ws resize right"
+"alt+shift+up" = "spawn driftwm-ws swap up"
+"alt+shift+down" = "spawn driftwm-ws swap down"
+"alt+shift+left" = "spawn driftwm-ws swap left"
+"alt+shift+right" = "spawn driftwm-ws swap right"
+"mod+g" = "spawn driftwm-ws tile auto"
+"mod+m" = "spawn driftwm-ws fill"
+"mod+shift+m" = "spawn driftwm-ws fill native"
+"mod+n" = "spawn driftwm-ws scratch on"
+"mod+ctrl+n" = "spawn driftwm-ws scratch off"
+"mod+j" = "spawn driftwm-ws workspace jump next"
+"mod+ctrl+j" = "spawn driftwm-ws workspace jump prev"
+"mod+o" = "spawn driftwm-ws workspace send next --cluster"
+"mod+ctrl+t" = "exec pkill -f 'driftwm-ws[ ]watch' || driftwm-ws watch"
+"mod+c" = "spawn driftwm-ws center"
+"mod+alt+c" = "spawn driftwm-ws center --window"
+"mod+d" = "spawn driftwm-ws overview"
+"mod+alt+d" = "spawn driftwm-ws overview --full"
+"mod+y" = "spawn driftwm-ws redo"
+"mod+return" = "exec kitty"
+"mod+q" = "close-window"
+"mod+f" = "toggle-fullscreen"
+"mod+ctrl+shift+q" = "quit"
+"mod+ctrl+shift+r" = "spawn driftwm msg action reload-config"
+"mod+ctrl+l" = "spawn swaylock"
+"mod+p" = "toggle-pin-to-screen"
+"mod+w" = "center-window"
+"mod+shift+w" = "zoom-to-fit-snapped"
+"mod+alt+l" = "suspend-window"
+"mod+equal" = "zoom-in"
+"mod+minus" = "zoom-out"
+"mod+0" = "zoom-reset"
+"mod+z" = "zoom-reset"
+"alt+tab" = "cycle-windows forward"
+"alt+shift+tab" = "cycle-windows backward"
+"mod+shift+up" = "nudge-window up"
+"mod+shift+down" = "nudge-window down"
+"mod+shift+left" = "nudge-window left"
+"mod+shift+right" = "nudge-window right"
+Print = 'spawn grim -g "$(slurp -d)" - | wl-copy'
+XF86AudioRaiseVolume = "spawn wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%+"
+XF86AudioLowerVolume = "spawn wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-"
+XF86AudioMute = "spawn wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"
+XF86AudioPlay = "spawn playerctl play-pause"
+XF86AudioPause = "spawn playerctl play-pause"
+XF86AudioNext = "spawn playerctl next"
+XF86AudioPrev = "spawn playerctl previous"
+XF86AudioStop = "spawn playerctl stop"
+XF86MonBrightnessUp = "spawn brightnessctl set +5%"
+XF86MonBrightnessDown = "spawn brightnessctl set 5%-"
+
+[[window_rules]]
+app_id = "foot"
+blur = true
+
+[[window_rules]]
+app_id = "zen"
+blur = true
+
+[[window_rules]]
+app_id = "kitty"
+blur = true

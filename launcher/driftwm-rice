@@ -1,0 +1,135 @@
+#!/bin/sh
+# driftwm-rice launcher — opens the installer GUI or forwards CLI commands to
+# the installed runtime's engine.
+#
+#   driftwm-rice                     open the GUI (dashboard if installed)
+#   driftwm-rice gui                 same
+#   driftwm-rice update [--check|--yes|--file <tarball>|--url <url>]
+#   driftwm-rice status | rollback | uninstall | detect | plan ...
+#   driftwm-rice apply-performance --settings <json|file>
+#   driftwm-rice --help
+set -eu
+
+self="$0"
+# Resolve a possible symlink to this launcher (portable readlink loop).
+while [ -L "$self" ]; do
+    link=$(readlink "$self")
+    case "$link" in
+        /*) self="$link" ;;
+        *) self="$(dirname "$self")/$link" ;;
+    esac
+done
+self_dir=$(CDPATH= cd -- "$(dirname -- "$self")" && pwd)
+
+find_app() {
+    if [ -n "${DRIFTWM_RICE_APP_ROOT:-}" ] && [ -f "$DRIFTWM_RICE_APP_ROOT/installer/engine.py" ]; then
+        printf '%s\n' "$DRIFTWM_RICE_APP_ROOT"
+        return 0
+    fi
+    if [ -f "$self_dir/../installer/engine.py" ]; then
+        (CDPATH= cd -- "$self_dir/.." && pwd)
+        return 0
+    fi
+    if [ -n "${DRIFTWM_RICE_HOME:-}" ]; then
+        base="${DRIFTWM_RICE_HOME}/.local/share/driftwm-rice"
+    else
+        base="${XDG_DATA_HOME:-$HOME/.local/share}/driftwm-rice"
+    fi
+    for cand in "$base/current" "$base"; do
+        if [ -f "$cand/installer/engine.py" ]; then
+            (CDPATH= cd -- "$cand" && pwd)
+            return 0
+        fi
+    done
+    return 1
+}
+
+APP="$(find_app || true)"
+if [ -z "$APP" ]; then
+    echo "driftwm-rice: installed runtime not found (looked under ${base:-~/.local/share/driftwm-rice}); run install.sh first" >&2
+    exit 1
+fi
+
+usage() {
+    cat <<'EOF'
+driftwm-rice — Quickshell shell + driftwm-ws rice installer / updater
+
+Usage:
+  driftwm-rice [gui]                 Open the installer GUI (dashboard if installed)
+  driftwm-rice update [options]      Update the installed rice (see engine.py update)
+  driftwm-rice update --check        Print update check JSON
+  driftwm-rice update --file <tarball> --yes
+  driftwm-rice detect                Print detected system JSON
+  driftwm-rice plan [--options J]    Print install plan JSON
+  driftwm-rice status                Print installed status JSON
+  driftwm-rice apply-performance --settings '<json|file>'
+  driftwm-rice rollback [--backup-id ID] [--no-reload]
+  driftwm-rice uninstall [--purge-state]
+  driftwm-rice version               Print the installed rice version
+  driftwm-rice help                  Show this help
+
+Environment:
+  DRIFTWM_RICE_APP_ROOT   Override the app directory (release / repo root)
+  DRIFTWM_RICE_HOME       Install into a fixture home (tests)
+  DRIFTWM_RICE_UPDATE_FEED  Override update feed URL
+  DRIFTWM_RICE_NO_RELOAD  Skip restarting Quickshell / reloading driftwm
+EOF
+}
+
+cmd="${1:-gui}"
+case "$cmd" in
+    -h|--help|help)
+        usage
+        exit 0
+        ;;
+    version|--version)
+        python3 - "$APP/installer/version.json" <<'PY'
+import json, sys
+try:
+    d = json.load(open(sys.argv[1], encoding="utf-8"))
+    print(d.get("riceVersion", "unknown"))
+except Exception as e:
+    print("unknown", file=sys.stderr)
+    raise SystemExit(1)
+PY
+        exit 0
+        ;;
+    gui)
+        shift || true
+        if ! command -v qs >/dev/null 2>&1; then
+            echo "driftwm-rice: quickshell (qs) not found; run install.sh to bootstrap it" >&2
+            exit 1
+        fi
+        DRIFTWM_RICE_APP_ROOT="$APP"
+        export DRIFTWM_RICE_APP_ROOT
+        exec qs -p "$APP/installer/shell.qml" "$@"
+        ;;
+    --update)
+        shift
+        # GUI launcher invoked for staged update handoff; forward to install.sh
+        # if it exists, otherwise run the engine's update command.
+        if [ -f "$APP/install.sh" ]; then
+            exec "$APP/install.sh" --update "$@"
+        fi
+        exec python3 "$APP/installer/engine.py" update "$@"
+        ;;
+    update|check-update|prepare-update|apply-update|skip-update|status|rollback|uninstall|detect|plan|apply-performance|install-packages|deps-check)
+        exec python3 "$APP/installer/engine.py" "$@"
+        ;;
+    install|reinstall)
+        shift || true
+        if ! command -v qs >/dev/null 2>&1; then
+            echo "driftwm-rice: quickshell (qs) not found; run install.sh to bootstrap it" >&2
+            exit 1
+        fi
+        DRIFTWM_RICE_APP_ROOT="$APP"
+        export DRIFTWM_RICE_APP_ROOT
+        DRIFTWM_RICE_FORCE_WIZARD=1
+        export DRIFTWM_RICE_FORCE_WIZARD
+        exec qs -p "$APP/installer/shell.qml" "$@"
+        ;;
+    *)
+        # Unknown command: forward to the engine for a helpful error.
+        exec python3 "$APP/installer/engine.py" "$@"
+        ;;
+esac

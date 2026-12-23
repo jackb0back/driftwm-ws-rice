@@ -1,0 +1,53 @@
+{
+  "panelFamily": "ii",
+  "appearance": {
+    "extraBackgroundTint": true,
+    "fakeScreenRounding": 2,
+    "fonts": {
+      "expressive": "Space Grotesk",
+      "iconNerd": "JetBrains Mono NF",
+      "main": "Google Sans Flex",
+      "monospace": "JetBrains Mono NF",
+      "numbers": "Google Sans Flex",
+      "reading": "Readex Pro",
+      "title": "Google Sans Flex"
+    },
+    "transparency": {
+      "enable": false
+    }
+  },
+  "sidebar": {
+    "quickSliders": {
+      "enable": true,
+      "showBrightness": true,
+      "showMic": false,
+      "showVolume": true
+    },
+    "quickToggles": {
+      "style": "android",
+      "android": {
+        "columns": 3,
+        "toggles": [
+          { "size": 2, "type": "network" },
+          { "size": 1, "type": "idleInhibitor" },
+          { "size": 2, "type": "bluetooth" },
+          { "size": 1, "type": "screenSnip" },
+          { "size": 2, "type": "audio" },
+          { "size": 1, "type": "colorPicker" }
+        ]
+      }
+    }
+  },
+  "resources": {
+    "updateInterval": 3000
+  },
+  "bar": {
+    "workspaces": {
+      "monochromeIcons": true,
+      "showAppIcons": false
+    }
+  },
+  "waybar": {
+    "enable": false
+  }
+}

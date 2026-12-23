@@ -1,0 +1,102 @@
+#!/usr/bin/env python3
+"""driftwm color picker.
+
+Click the picker toggle, move the mouse over any color, then click:
+the pixel under the cursor is copied as #hex and flashed in a
+notification. Esc cancels. Reads the global left-button press through
+evdev (input group), so no pointer grab is needed.
+"""
+import glob
+import os
+import re
+import select
+import struct
+import subprocess
+import sys
+import time
+
+BTN_LEFT = 272
+KEY_ESC = 1
+EV_KEY = 1
+EVENT_FMT = "llHHI"  # timeval(2x long) + type + code + value = 24 bytes on x86_64
+EVENT_SIZE = struct.calcsize(EVENT_FMT)
+
+
+def wait_for_button_press(timeout_s):
+    """Block until a global left-click (or Esc). Returns 'pick' | 'cancel' | 'timeout'."""
+    paths = sorted(p for p in glob.glob("/dev/input/event*") if os.access(p, os.R_OK))
+    if not paths:
+        return "timeout"
+    fds = {}
+    try:
+        for p in paths:
+            try:
+                fds[os.open(p, os.O_RDONLY | os.O_NONBLOCK)] = p
+            except OSError:
+                pass
+        deadline = time.time() + timeout_s
+        while time.time() < deadline:
+            readable, _, _ = select.select(list(fds), [], [], 0.25)
+            for fd in readable:
+                try:
+                    data = os.read(fd, EVENT_SIZE * 64)
+                except OSError:
+                    continue
+                for off in range(0, len(data) - EVENT_SIZE + 1, EVENT_SIZE):
+                    _, _, etype, ecode, value = struct.unpack_from(EVENT_FMT, data, off)
+                    if etype == EV_KEY and value == 1:
+                        if ecode == BTN_LEFT:
+                            return "pick"
+                        if ecode == KEY_ESC:
+                            return "cancel"
+    finally:
+        for fd in fds:
+            os.close(fd)
+    return "timeout"
+
+
+def cursor_position():
+    out = subprocess.run(["driftwm", "msg", "cursor"], capture_output=True, text=True).stdout.strip()
+    pos, output_name = out.rsplit(" ", 1)
+    x, y = (round(float(v)) for v in pos.split())
+    return x, y, output_name
+
+
+def sample_hex(x, y, output_name):
+    shot = "/tmp/driftwm-colorpick.png"
+    if subprocess.run(["grim", "-o", output_name, shot]).returncode != 0:
+        return None
+    txt = subprocess.run(
+        ["magick", shot, "-crop", f"1x1+{x}+{y}", "+repage", "txt:-"],
+        capture_output=True, text=True).stdout
+    try:
+        os.unlink(shot)
+    except OSError:
+        pass
+    m = re.search(r"#([0-9A-Fa-f]{6})", txt)
+    return f"#{m.group(1)}" if m else None
+
+
+def main():
+    # the toggle click itself must not count as the pick
+    time.sleep(0.35)
+    action = wait_for_button_press(timeout_s=45)
+    if action != "pick":
+        sys.exit(0)
+
+    x, y, output_name = cursor_position()
+    hex_value = sample_hex(x, y, output_name)
+    if not hex_value:
+        sys.exit(1)
+
+    subprocess.run(["wl-copy"], input=hex_value.encode())
+    # gdbus instead of notify-send: immune to libnotify env breakage
+    subprocess.run(["gdbus", "call", "--session", "--dest", "org.freedesktop.Notifications",
+                    "--object-path", "/org/freedesktop/Notifications",
+                    "--method", "org.freedesktop.Notifications.Notify",
+                    "Color picker", "0", "", hex_value, "Copied to clipboard",
+                    "[]", "{}", "3000"], capture_output=True)
+
+
+if __name__ == "__main__":
+    main()

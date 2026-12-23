@@ -1,0 +1,7 @@
+{
+  "riceVersion": "0.1.0",
+  "name": "driftwm-rice",
+  "minDriftwm": "0.1.0",
+  "minQuickshell": "0.3.0",
+  "settingsSchema": 1
+}

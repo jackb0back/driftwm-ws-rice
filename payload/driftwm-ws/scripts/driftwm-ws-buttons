@@ -1,0 +1,434 @@
+#!/usr/bin/env python3
+"""Side-button bridge for driftwm-ws.
+
+Grabs a pointing device at the evdev layer, clones it through uinput, and
+turns the back/forward side buttons into desktop actions while every other
+event passes through untouched:
+
+  back     -> `driftwm-ws back`, which steps to the neighboring
+              sub-workspace toward the nearest screen edge, else focuses the
+              nearest window that way. With the pointer near the middle of
+              the screen it centers the focused (sub)workspace instead
+              (the same as mod+c).
+  forward  -> holds Super and the left button for as long as it is held, so
+              driftwm's own `mod+left` anywhere binding pans the canvas.
+
+It needs no compositor patch and no restart: driftwm keeps seeing a normal
+mouse (the clone), and killing this process releases the evdev grab, so the
+physical mouse goes straight back to the compositor.
+
+`/dev/uinput` must be writable and the input device readable (the `input`
+group is enough). libevdev is reached through ctypes, so there are no pip
+dependencies.
+"""
+
+from __future__ import annotations
+
+import ctypes
+import ctypes.util
+import errno
+import fcntl
+import glob
+import os
+import shutil
+import signal
+import subprocess
+import sys
+import time
+
+# --- kernel / libevdev constants -----------------------------------------
+EV_SYN = 0x00
+EV_KEY = 0x01
+EV_REL = 0x02
+SYN_REPORT = 0
+REL_X = 0x00
+REL_Y = 0x01
+BTN_LEFT = 0x110
+BTN_SIDE = 0x113
+BTN_EXTRA = 0x114
+BTN_FORWARD = 0x115
+BTN_BACK = 0x116
+KEY_LEFTMETA = 125
+
+BACK_BUTTONS = {BTN_SIDE, BTN_BACK}
+FORWARD_BUTTONS = {BTN_EXTRA, BTN_FORWARD}
+
+LIBEVDEV_READ_NORMAL = 2
+LIBEVDEV_READ_BLOCKING = 8
+LIBEVDEV_GRAB = 3
+LIBEVDEV_UNGRAB = 4
+LIBEVDEV_UINPUT_OPEN_MANAGED = -2
+BUS_USB = 0x03
+
+READ_FLAGS = LIBEVDEV_READ_NORMAL | LIBEVDEV_READ_BLOCKING
+
+
+class InputEvent(ctypes.Structure):
+    _fields_ = [
+        ("sec", ctypes.c_long),
+        ("usec", ctypes.c_long),
+        ("type", ctypes.c_ushort),
+        ("code", ctypes.c_ushort),
+        ("value", ctypes.c_int),
+    ]
+
+
+def load_libevdev() -> ctypes.CDLL:
+    name = ctypes.util.find_library("evdev") or "libevdev.so.2"
+    lib = ctypes.CDLL(name, use_errno=True)
+    lib.libevdev_new_from_fd.argtypes = [ctypes.c_int, ctypes.POINTER(ctypes.c_void_p)]
+    lib.libevdev_new_from_fd.restype = ctypes.c_int
+    lib.libevdev_free.argtypes = [ctypes.c_void_p]
+    lib.libevdev_get_name.argtypes = [ctypes.c_void_p]
+    lib.libevdev_get_name.restype = ctypes.c_char_p
+    lib.libevdev_has_event_type.argtypes = [ctypes.c_void_p, ctypes.c_uint]
+    lib.libevdev_has_event_type.restype = ctypes.c_int
+    lib.libevdev_has_event_code.argtypes = [ctypes.c_void_p, ctypes.c_uint, ctypes.c_uint]
+    lib.libevdev_has_event_code.restype = ctypes.c_int
+    lib.libevdev_grab.argtypes = [ctypes.c_void_p, ctypes.c_uint]
+    lib.libevdev_grab.restype = ctypes.c_int
+    lib.libevdev_next_event.argtypes = [
+        ctypes.c_void_p,
+        ctypes.c_uint,
+        ctypes.POINTER(InputEvent),
+    ]
+    lib.libevdev_next_event.restype = ctypes.c_int
+    lib.libevdev_uinput_create_from_device.argtypes = [
+        ctypes.c_void_p,
+        ctypes.c_int,
+        ctypes.POINTER(ctypes.c_void_p),
+    ]
+    lib.libevdev_uinput_create_from_device.restype = ctypes.c_int
+    lib.libevdev_uinput_destroy.argtypes = [ctypes.c_void_p]
+    lib.libevdev_uinput_write_event.argtypes = [
+        ctypes.c_void_p,
+        ctypes.c_uint,
+        ctypes.c_uint,
+        ctypes.c_int,
+    ]
+    lib.libevdev_uinput_write_event.restype = ctypes.c_int
+    lib.libevdev_uinput_get_devnode.argtypes = [ctypes.c_void_p]
+    lib.libevdev_uinput_get_devnode.restype = ctypes.c_char_p
+    lib.libevdev_new.restype = ctypes.c_void_p
+    lib.libevdev_set_name.argtypes = [ctypes.c_void_p, ctypes.c_char_p]
+    lib.libevdev_set_id_bustype.argtypes = [ctypes.c_void_p, ctypes.c_int]
+    lib.libevdev_set_id_vendor.argtypes = [ctypes.c_void_p, ctypes.c_int]
+    lib.libevdev_set_id_product.argtypes = [ctypes.c_void_p, ctypes.c_int]
+    lib.libevdev_set_id_version.argtypes = [ctypes.c_void_p, ctypes.c_int]
+    lib.libevdev_enable_event_type.argtypes = [ctypes.c_void_p, ctypes.c_uint]
+    lib.libevdev_enable_event_code.argtypes = [
+        ctypes.c_void_p,
+        ctypes.c_uint,
+        ctypes.c_uint,
+        ctypes.c_void_p,
+    ]
+    return lib
+
+
+def log(message: str) -> None:
+    print(f"driftwm-ws-buttons: {message}", file=sys.stderr, flush=True)
+
+
+def is_virtual(event_path: str) -> bool:
+    """True for uinput devices (our own clones included)."""
+    node = os.path.basename(event_path)
+    try:
+        target = os.path.realpath(f"/sys/class/input/{node}/device")
+    except OSError:
+        return True
+    return "/devices/virtual/" in target
+
+
+def has_side_buttons(lib: ctypes.CDLL, dev: ctypes.c_void_p) -> bool:
+    if not lib.libevdev_has_event_type(dev, EV_REL):
+        return False
+    if not lib.libevdev_has_event_code(dev, EV_KEY, BTN_LEFT):
+        return False
+    return any(
+        lib.libevdev_has_event_code(dev, EV_KEY, code)
+        for code in (BTN_SIDE, BTN_EXTRA, BTN_FORWARD, BTN_BACK)
+    )
+
+
+def probe(lib: ctypes.CDLL, path: str) -> bool:
+    try:
+        fd = os.open(path, os.O_RDONLY)
+    except OSError:
+        return False
+    dev = ctypes.c_void_p()
+    try:
+        if lib.libevdev_new_from_fd(fd, ctypes.byref(dev)) < 0:
+            return False
+        return has_side_buttons(lib, dev)
+    finally:
+        if dev:
+            lib.libevdev_free(dev)
+        os.close(fd)
+
+
+def find_device(lib: ctypes.CDLL, preferred: str | None = None) -> str | None:
+    if preferred:
+        return preferred
+    by_id = [
+        os.path.realpath(link)
+        for link in glob.glob("/dev/input/by-id/*-event-mouse")
+    ]
+    candidates = [
+        path
+        for path in sorted(glob.glob("/dev/input/event*"))
+        if not is_virtual(path) and probe(lib, path)
+    ]
+    for path in by_id:
+        if path in candidates:
+            return path
+    return candidates[0] if candidates else None
+
+
+class DeviceGone(Exception):
+    pass
+
+
+class Bridge:
+    def __init__(self, lib: ctypes.CDLL, path: str, verbose: bool = False):
+        self.lib = lib
+        self.path = path
+        self.verbose = verbose
+        self.fd: int | None = None
+        self.dev = ctypes.c_void_p()
+        self.clone = ctypes.c_void_p()
+        self.keyboard = ctypes.c_void_p()
+        self.panning = False
+        self.left_down = False
+        self.running = True
+
+    # -- setup/teardown ----------------------------------------------------
+    def open(self) -> None:
+        self.fd = os.open(self.path, os.O_RDONLY)
+        if self.lib.libevdev_new_from_fd(self.fd, ctypes.byref(self.dev)) < 0:
+            raise OSError("libevdev_new_from_fd failed")
+
+        rc = self.lib.libevdev_uinput_create_from_device(
+            self.dev, LIBEVDEV_UINPUT_OPEN_MANAGED, ctypes.byref(self.clone)
+        )
+        if rc < 0:
+            raise OSError(f"uinput clone failed: {os.strerror(-rc)}")
+
+        self._make_keyboard()
+        rc = self.lib.libevdev_grab(self.dev, LIBEVDEV_GRAB)
+        if rc < 0:
+            raise OSError(f"grab failed: {os.strerror(-rc)}")
+        if self.verbose:
+            name = self.lib.libevdev_get_name(self.dev) or b"?"
+            log(f"grabbed {self.path} ({name.decode(errors='replace')})")
+
+    def _make_keyboard(self) -> None:
+        kbd = self.lib.libevdev_new()
+        if not kbd:
+            raise OSError("libevdev_new failed")
+        try:
+            self.lib.libevdev_set_name(kbd, b"driftwm-ws-buttons")
+            self.lib.libevdev_set_id_bustype(kbd, BUS_USB)
+            self.lib.libevdev_set_id_vendor(kbd, 0x1209)
+            self.lib.libevdev_set_id_product(kbd, 0x0001)
+            self.lib.libevdev_set_id_version(kbd, 1)
+            self.lib.libevdev_enable_event_type(kbd, EV_KEY)
+            self.lib.libevdev_enable_event_code(kbd, EV_KEY, KEY_LEFTMETA, None)
+            rc = self.lib.libevdev_uinput_create_from_device(
+                kbd, LIBEVDEV_UINPUT_OPEN_MANAGED, ctypes.byref(self.keyboard)
+            )
+            if rc < 0:
+                raise OSError(f"uinput keyboard failed: {os.strerror(-rc)}")
+        finally:
+            self.lib.libevdev_free(kbd)
+
+    def close(self) -> None:
+        if self.panning:
+            self.end_pan()
+        if self.dev:
+            self.lib.libevdev_grab(self.dev, LIBEVDEV_UNGRAB)
+        for handle in (self.clone, self.keyboard):
+            if handle:
+                self.lib.libevdev_uinput_destroy(handle)
+        if self.dev:
+            self.lib.libevdev_free(self.dev)
+        if self.fd is not None:
+            os.close(self.fd)
+            self.fd = None
+
+    # -- event loop --------------------------------------------------------
+    def run(self) -> None:
+        event = InputEvent()
+        while self.running:
+            rc = self.lib.libevdev_next_event(
+                self.dev, READ_FLAGS, ctypes.byref(event)
+            )
+            if rc == 0:
+                self.handle(event)
+            elif rc == 1 or rc == -errno.EAGAIN or rc == -errno.EINTR:
+                continue  # SYN_DROPPED / no data / interrupted: libevdev resyncs
+            elif rc == -errno.ENODEV:
+                raise DeviceGone()
+            else:
+                raise OSError(-rc, os.strerror(-rc))
+
+    def handle(self, event: InputEvent) -> None:
+        # swallow the side buttons, pass everything else through
+        if event.type == EV_KEY and event.code in BACK_BUTTONS:
+            if event.value == 1:
+                self.back()
+            return
+        if event.type == EV_KEY and event.code in FORWARD_BUTTONS:
+            if event.value == 1:
+                if not self.panning and not self.left_down:
+                    self.start_pan()
+            elif event.value == 0 and self.panning:
+                self.end_pan()
+            return
+        if event.type == EV_KEY and event.code == BTN_LEFT:
+            self.left_down = event.value != 0
+        self.lib.libevdev_uinput_write_event(
+            self.clone, event.type, event.code, event.value
+        )
+
+    # -- actions -----------------------------------------------------------
+    def emit(self, target: ctypes.c_void_p, etype: int, code: int, value: int) -> None:
+        self.lib.libevdev_uinput_write_event(target, etype, code, value)
+        self.lib.libevdev_uinput_write_event(target, EV_SYN, SYN_REPORT, 0)
+
+    def start_pan(self) -> None:
+        self.emit(self.keyboard, EV_KEY, KEY_LEFTMETA, 1)
+        self.emit(self.clone, EV_KEY, BTN_LEFT, 1)
+        self.left_down = True
+        self.panning = True
+
+    def end_pan(self) -> None:
+        self.emit(self.clone, EV_KEY, BTN_LEFT, 0)
+        self.emit(self.keyboard, EV_KEY, KEY_LEFTMETA, 0)
+        self.left_down = False
+        self.panning = False
+
+    def back(self) -> None:
+        exe = shutil.which("driftwm-ws") or os.path.expanduser(
+            "~/.local/bin/driftwm-ws"
+        )
+        try:
+            subprocess.Popen(
+                [exe, "back"],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                close_fds=True,
+            )
+        except OSError as exc:
+            log(f"could not run {exe}: {exc}")
+
+
+def acquire_lock() -> "object | None":
+    runtime = os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}"
+    path = os.path.join(runtime, "driftwm-ws-buttons.lock")
+    try:
+        handle = open(path, "w")
+        fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        return handle
+    except OSError:
+        return None
+
+
+def usage() -> str:
+    return (
+        "usage: driftwm-ws-buttons [--device PATH] [--list] [--once] [-v]\n"
+        "  --device PATH  use this /dev/input/event* node\n"
+        "  --list         list pointing devices with side buttons and exit\n"
+        "  --once         exit after the device goes away (no rescan)\n"
+        "  -v, --verbose  log the device it grabs\n"
+    )
+
+
+def main(argv: list[str]) -> int:
+    device = None
+    list_only = False
+    once = False
+    verbose = False
+    i = 0
+    while i < len(argv):
+        arg = argv[i]
+        if arg in ("-h", "--help"):
+            print(usage(), end="")
+            return 0
+        if arg == "--device" and i + 1 < len(argv):
+            i += 1
+            device = argv[i]
+        elif arg == "--list":
+            list_only = True
+        elif arg == "--once":
+            once = True
+        elif arg in ("-v", "--verbose"):
+            verbose = True
+        else:
+            print(usage(), end="", file=sys.stderr)
+            return 2
+        i += 1
+
+    lib = load_libevdev()
+
+    if list_only:
+        for path in sorted(glob.glob("/dev/input/event*")):
+            if not is_virtual(path) and probe(lib, path):
+                print(path)
+        return 0
+
+    lock = acquire_lock()
+    if lock is None:
+        log("already running")
+        return 0
+
+    bridge = None
+    stopping = False
+
+    def stop(_signum, _frame):
+        nonlocal stopping
+        stopping = True
+        if bridge is not None:
+            bridge.running = False
+
+    def nap(seconds: float) -> None:
+        deadline = time.monotonic() + seconds
+        while not stopping and time.monotonic() < deadline:
+            time.sleep(0.1)
+
+    signal.signal(signal.SIGINT, stop)
+    signal.signal(signal.SIGTERM, stop)
+
+    while not stopping:
+        path = find_device(lib, device)
+        if not path:
+            if once:
+                log("no mouse with side buttons found")
+                return 1
+            nap(1)
+            continue
+
+        current = Bridge(lib, path, verbose)
+        bridge = current
+        try:
+            current.open()
+            current.run()
+        except DeviceGone:
+            if verbose:
+                log("device went away; rescanning")
+        except OSError as exc:
+            log(str(exc))
+            if once:
+                return 1
+        finally:
+            current.close()
+            bridge = None
+
+        if once:
+            return 0
+        nap(1)
+
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

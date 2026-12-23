@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "frostedGlass": true,
+  "shaderAnimateFps": 30,
+  "blurRadius": 4,
+  "blurStrength": 0.9,
+  "blurFps": 10,
+  "agentAnimations": "calm",
+  "todoPath": ""
+}

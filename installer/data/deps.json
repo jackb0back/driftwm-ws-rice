@@ -1,0 +1,233 @@
+{
+  "groups": [
+    {
+      "id": "core",
+      "label": "Core desktop + shell dependencies",
+      "items": [
+        {
+          "id": "quickshell",
+          "label": "Quickshell",
+          "packages": ["quickshell"],
+          "commands": ["qs"],
+          "required": true
+        },
+        {
+          "id": "driftwm",
+          "label": "driftwm compositor",
+          "commands": ["driftwm"],
+          "required": true,
+          "install": false,
+          "note": "Provided by your existing driftwm install; this installer never installs or upgrades driftwm."
+        },
+        {
+          "id": "python",
+          "label": "Python 3.11+",
+          "packages": ["python"],
+          "commands": ["python3"],
+          "required": true
+        },
+        {
+          "id": "qt",
+          "label": "Qt 6 QML modules (5compat, positioning, shadertools, kirigami)",
+          "packages": ["qt6-declarative", "qt6-svg", "qt6-wayland", "qt6-5compat", "qt6-positioning", "qt6-shadertools", "kirigami"],
+          "required": true,
+          "note": "quickshell normally pulls these in."
+        },
+        {
+          "id": "grim",
+          "label": "grim + slurp",
+          "packages": ["grim", "slurp"],
+          "commands": ["grim", "slurp"],
+          "required": true
+        },
+        {
+          "id": "clipboard",
+          "label": "wl-clipboard + cliphist",
+          "packages": ["wl-clipboard", "cliphist"],
+          "commands": ["wl-copy", "wl-paste", "cliphist"],
+          "required": true
+        },
+        {
+          "id": "imagemagick",
+          "label": "ImageMagick (magick)",
+          "packages": ["imagemagick"],
+          "commands": ["magick"],
+          "required": true
+        },
+        {
+          "id": "jq",
+          "label": "jq",
+          "packages": ["jq"],
+          "commands": ["jq"],
+          "required": true
+        },
+        {
+          "id": "curl",
+          "label": "curl",
+          "packages": ["curl"],
+          "commands": ["curl"],
+          "required": true
+        },
+        {
+          "id": "fontconfig",
+          "label": "fontconfig",
+          "packages": ["fontconfig"],
+          "commands": ["fc-cache", "fc-list"],
+          "required": true
+        },
+        {
+          "id": "material-symbols",
+          "label": "Material Symbols Rounded font",
+          "packages": ["ttf-material-symbols-variable"],
+          "shell": "fc-list : family | grep -qi 'Material Symbols Rounded'",
+          "required": true
+        },
+        {
+          "id": "libnotify",
+          "label": "libnotify (notify-send)",
+          "packages": ["libnotify"],
+          "commands": ["notify-send"],
+          "required": true
+        },
+        {
+          "id": "kitty",
+          "label": "kitty terminal (generic mod+return bind)",
+          "packages": ["kitty"],
+          "commands": ["kitty"],
+          "required": true
+        },
+        {
+          "id": "swaylock",
+          "label": "swaylock (generic lock bind)",
+          "packages": ["swaylock"],
+          "commands": ["swaylock"],
+          "required": true
+        },
+        {
+          "id": "tar",
+          "label": "tar + zstd (updater / packaging)",
+          "packages": ["tar", "zstd"],
+          "commands": ["tar", "zstd"],
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "media",
+      "label": "Audio, media and system status",
+      "items": [
+        {
+          "id": "cava",
+          "label": "cava (audio visualizer)",
+          "packages": ["cava"],
+          "commands": ["cava"],
+          "required": true
+        },
+        {
+          "id": "playerctl",
+          "label": "playerctl",
+          "packages": ["playerctl"],
+          "commands": ["playerctl"],
+          "required": true
+        },
+        {
+          "id": "wireplumber",
+          "label": "WirePlumber / wpctl",
+          "packages": ["wireplumber"],
+          "commands": ["wpctl"],
+          "required": true
+        },
+        {
+          "id": "upower",
+          "label": "UPower",
+          "packages": ["upower"],
+          "commands": ["upower"],
+          "required": true
+        },
+        {
+          "id": "brightnessctl",
+          "label": "brightnessctl",
+          "packages": ["brightnessctl"],
+          "commands": ["brightnessctl"],
+          "required": true
+        },
+        {
+          "id": "networkmanager",
+          "label": "NetworkManager (nmcli)",
+          "packages": ["networkmanager"],
+          "commands": ["nmcli"],
+          "required": true
+        },
+        {
+          "id": "bluez",
+          "label": "BlueZ (bluetoothctl)",
+          "packages": ["bluez-utils"],
+          "commands": ["bluetoothctl"],
+          "required": true
+        },
+        {
+          "id": "ddcutil",
+          "label": "ddcutil (external monitor brightness)",
+          "packages": ["ddcutil"],
+          "commands": ["ddcutil"],
+          "required": true
+        },
+        {
+          "id": "systemd",
+          "label": "systemd (loginctl)",
+          "commands": ["loginctl"],
+          "required": true,
+          "install": false
+        },
+        {
+          "id": "lm-sensors",
+          "label": "lm_sensors (temperature probe, /sys fallback exists)",
+          "packages": ["lm_sensors"],
+          "commands": ["sensors"],
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "optional",
+      "label": "Optional integrations / conveniences",
+      "items": [
+        {
+          "id": "polkit",
+          "label": "polkit agent + pkexec (GUI package install prompts)",
+          "packages": ["polkit"],
+          "commands": ["pkexec"],
+          "required": false,
+          "note": "If pkexec has no polkit agent, package installs fall back to a terminal."
+        },
+        {
+          "id": "xdg-portal",
+          "label": "xdg-desktop-portal-wlr / gtk",
+          "packages": ["xdg-desktop-portal-wlr"],
+          "required": false
+        },
+        {
+          "id": "rofi",
+          "label": "rofi (optional clipboard menu)",
+          "packages": ["rofi"],
+          "commands": ["rofi"],
+          "required": false
+        },
+        {
+          "id": "libevdev",
+          "label": "libevdev (side-button bridge + color picker evdev input)",
+          "packages": ["libevdev"],
+          "required": false
+        },
+        {
+          "id": "rust",
+          "label": "Rust toolchain (build driftwm-ws from source)",
+          "packages": ["rust"],
+          "commands": ["cargo"],
+          "required": false,
+          "note": "Falls back to the bundled prebuilt driftwm-ws binary when cargo is absent."
+        }
+      ]
+    }
+  ]
+}

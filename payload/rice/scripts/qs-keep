@@ -1,0 +1,15 @@
+#!/bin/sh
+# Keep exactly ONE quickshell instance alive for a config.
+#   qs-keep <config-name>
+# Heals crashes and accidental kills, and makes duplicate autostart
+# entries (driftwm re-runs autostart on config reload) harmless: the
+# 10s poll only spawns when no instance for this config exists.
+CONFIG="$1"
+[ -n "$CONFIG" ] || { echo "usage: qs-keep <config-name>" >&2; exit 1; }
+
+while :; do
+    if ! qs list --all 2>/dev/null | grep -q "quickshell/$CONFIG/shell.qml"; then
+        qs -c "$CONFIG" -d >/dev/null 2>&1
+    fi
+    sleep 10
+done

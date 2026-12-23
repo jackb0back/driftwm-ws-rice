@@ -1,0 +1,10 @@
+{
+  "feed": "github-releases",
+  "githubRepo": "OWNER/driftwm-rice",
+  "channel": "stable",
+  "assetPattern": "driftwm-rice-v{version}.tar.zst",
+  "checksumAsset": "SHA256SUMS",
+  "latestAsset": "latest.json",
+  "enabled": true,
+  "checkOnLaunch": true
+}
