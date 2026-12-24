@@ -45,8 +45,10 @@ PanelWindow {
 
     // ---- ring data ---------------------------------------------------------
     // CPU / RAM / swap come from the ResourceUsage service; temperature uses
-    // the bundled portable probe script (lm_sensors or /sys fallback). No GPU
-    // ring: no dedicated GPU to report on.
+    // the bundled portable probe script (lm_sensors or /sys fallback). The GPU
+    // ring only appears when the GpuUsage service found something readable
+    // (nvidia-smi or amdgpu sysfs) — Intel iGPUs expose neither, so they stay
+    // hidden instead of showing a dead ring.
     property real tempC: 0
     readonly property color tempColor: tempC >= 75 ? "#FF6B6B"
         : tempC >= 60 ? "#FFC66B"
@@ -70,6 +72,7 @@ PanelWindow {
     // ---- chart history -----------------------------------------------------
     property list<real> cpuHistory: []
     property list<real> memHistory: []
+    property list<real> gpuHistory: []
     Timer {
         interval: 2000
         running: true
@@ -82,6 +85,11 @@ PanelWindow {
                 root.cpuHistory.shift();
             if (root.memHistory.length > 60)
                 root.memHistory.shift();
+            if (GpuUsage.available) {
+                root.gpuHistory.push(GpuUsage.utilization);
+                if (root.gpuHistory.length > 60)
+                    root.gpuHistory.shift();
+            }
         }
     }
 
@@ -182,6 +190,23 @@ PanelWindow {
                         color: "#9CE29C"
                         fillOpacity: 0.35
                     }
+                    // GPU chart only when a readable GPU exists — same rule as
+                    // the collapsed ring, so the expanded view never shows a
+                    // flat line pretending to be data.
+                    StyledText {
+                        visible: GpuUsage.available
+                        text: "GPU"
+                        font.pixelSize: Appearance.font.pixelSize.smaller
+                        color: IslandStyle.subtextColor
+                    }
+                    Graph {
+                        visible: GpuUsage.available
+                        width: 330
+                        height: 64
+                        values: root.gpuHistory
+                        color: "#7986CB"
+                        fillOpacity: 0.35
+                    }
                 }
 
                 Column {
@@ -212,6 +237,13 @@ PanelWindow {
                             ? `${(ResourceUsage.swapUsed / 1048576).toFixed(1)}/${(ResourceUsage.swapTotal / 1048576).toFixed(1)} GB`
                             : "—"
                     }
+                    StyledPopupValueRow {
+                        visible: GpuUsage.available
+                        icon: "developer_board"
+                        label: "GPU"
+                        value: `${GpuUsage.vramUsedGb.toFixed(1)}/${GpuUsage.vramTotalGb.toFixed(1)} GB`
+                            + (GpuUsage.temperatureC > 0 ? ` · ${Math.round(GpuUsage.temperatureC)}°C` : "")
+                    }
                 }
             }
 
@@ -237,6 +269,13 @@ PanelWindow {
                     visible: ResourceUsage.swapUsedPercentage > 0
                     icon: "swap_horiz"
                     value: ResourceUsage.swapUsedPercentage
+                }
+                StatRing {
+                    Layout.alignment: Qt.AlignVCenter
+                    visible: GpuUsage.available
+                    icon: "developer_board"
+                    value: GpuUsage.utilization
+                    ringColor: GpuUsage.utilization > 0.95 ? "#FF6B6B" : IslandStyle.textColor
                 }
                 StatRing {
                     Layout.alignment: Qt.AlignVCenter

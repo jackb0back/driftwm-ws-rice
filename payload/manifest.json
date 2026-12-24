@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "riceVersion": "0.1.0",
-  "generatedAt": "2026-12-23T19:28:53Z",
+  "generatedAt": "2026-12-24T02:40:11Z",
   "sources": {
     "openagentisland": {
-      "commit": "4420e2d0925c4bdfc903a48ea231fb9e10e31846",
-      "subject": "Rice: frost toggle in RiceSettings, portability fixes, cleanup"
+      "commit": "5653abc9964fb8eb0059b92af21337d71db89f36",
+      "subject": "Bottom-left island: GPU ring + chart for NVIDIA/AMD"
     },
     "driftwm-ws": {
       "commit": "39e736bcc04cc6381d101acd78e0df5b489983d2",
@@ -14,8 +14,8 @@
   },
   "components": {
     "openagentisland": {
-      "treeHash": "41d182294cad4d9524947b13073a78b8f1a6275349f619b4ccbe95c7ba3e38a5",
-      "files": 947
+      "treeHash": "6bf6173cc3aec3add830af3b9abc9d67d7e40533f7bb20c13fc2b072101eb513",
+      "files": 948
     },
     "driftwm-ws": {
       "treeHash": "309d3d66073a302d58e8c51ded12b236a5a1ba28d2592ac296c07ec386eb8aea",
@@ -551,7 +551,7 @@
     "openagentisland/quickshell/modules/ii/bar/weather/WeatherCard.qml": "74006037b4b6735d3800afb181752fa4a0d5a3e9bdebe5bb77696f462d036dee",
     "openagentisland/quickshell/modules/ii/bar/weather/WeatherPopup.qml": "942a76b33477a840c0a414c92eb73b323f93e91912ab0cc4d69c01f8134884d9",
     "openagentisland/quickshell/modules/ii/bottombar/BottomBar.qml": "055f620dd40a02f44d22f09d4611f74763a3e2ec5c9520275db9cd4265e8de03",
-    "openagentisland/quickshell/modules/ii/bottombar/BottomLeftIsland.qml": "9e88a3c65acb6e63314fbb5ef269c40a61bdd8d050913358af05991306181d46",
+    "openagentisland/quickshell/modules/ii/bottombar/BottomLeftIsland.qml": "b6c3cc87db7dbc9d0cfcadf884a10ac6d4b7cf75de80e1461bc5dd2e1d951b29",
     "openagentisland/quickshell/modules/ii/bottombar/BottomMiddleIsland.qml": "d96372b34a4e5da4374c805729fed69424bf6d7bf804f37bb46735a18cb3a2cd",
     "openagentisland/quickshell/modules/ii/bottombar/BottomRightIsland.qml": "dc2d173b114521fa153f49ba6f0b58e5e4f2df13c0aad11c7caada7936776578",
     "openagentisland/quickshell/modules/ii/bottombar/StatRing.qml": "b335d3dfb6e94f680db5fc5cfb2f29715f2d04c6f3445bb8873e63b5954fe358",
@@ -912,6 +912,7 @@
     "openagentisland/quickshell/services/FirstRunExperience.qml": "ad61470c16de66b9381cf5b9e294ed3cb3acdbade6eebe535c03192c5a541b30",
     "openagentisland/quickshell/services/GlobalFocusGrab.qml": "707a0188b0a83a92161f6cc4ac6802d275142282f3937fec4cda3ddd7e700dc8",
     "openagentisland/quickshell/services/GoogleCloud.qml": "d59f8a2352e27180247a4d36bb34cb632f353aece42bcd71b2da6a2f771e25c9",
+    "openagentisland/quickshell/services/GpuUsage.qml": "1f720d6ba3b45649b02d648a34469fde35d0a0faf42a235406497523fcb536a1",
     "openagentisland/quickshell/services/HyprlandAntiFlashbangShader.qml": "bc8eaa9efa024d5569b7661bf65152b9e2629721992745b59bcd9a59909a6499",
     "openagentisland/quickshell/services/HyprlandConfig.qml": "9c64b91ca94f12a96fd46dfe24bc9caf2f377eac069d93959a49924bc553255c",
     "openagentisland/quickshell/services/HyprlandData.qml": "e4072d001f9fe1648314ce06f30293679f7cb02657e51ada7dbcc0c845921189",
