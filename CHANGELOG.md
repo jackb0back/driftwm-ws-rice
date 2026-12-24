@@ -2,6 +2,12 @@
 
 ## 0.1.1
 
+- Updater: activation is now headless-aware — updating over SSH/TTY restarts
+  shells through the session's qs-keep watcher (or skips with a warning)
+  instead of failing activation and rolling back the whole update.
+- Updater: a recorded `replace` config mode is downgraded to a 3-way merge on
+  update, so the template is never re-rendered over customizations the user
+  made after installing.
 - GPU support in the bottom-left island: vendor-detected GPU ring
   (`developer_board`, red past 95% utilization), utilization chart and
   VRAM/temperature row in the expanded view. NVIDIA via `nvidia-smi`

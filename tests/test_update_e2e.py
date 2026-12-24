@@ -344,6 +344,86 @@ class TestUpdateE2E(unittest.TestCase):
         self.assertEqual((home / ".config/illogical-impulse/config.json").read_text(),
                          self.orig["illogical_config"])
 
+    def test_update_never_replays_replace_mode(self):
+        """A recorded replace-mode install must not re-render the template on
+        update — the user's post-install customizations are authoritative."""
+        home = self.home
+        cfg_path = home / ".config/driftwm/config.toml"
+        cfg_path.parent.mkdir(parents=True, exist_ok=True)
+        cfg_path.write_text(
+            "# driftwm-rice — shipped driftwm configuration (replace mode)\n"
+            'mod_key = "super"\n'
+            "\n"
+            "[effects]\n"
+            "blur_radius = 4\n"
+            "blur_strength = 0.9\n"
+            "animate_blur_fps = 30\n"
+            "\n"
+            "[background]\n"
+            'type = "shader"\n'
+            f'path = "{home}/.config/driftwm-ws/generated/bg-boxes.glsl"\n'
+            "animate_fps = 30\n"
+            "\n"
+            "[keybindings]\n"
+            '"mod+x" = "spawn qs -c driftwm-ws ipc call pallet open"\n'
+            "\n"
+            "[[outputs]]\n"
+            'name = "DP-2"\n'
+            "scale = 1.5\n", encoding="utf-8")
+        manifest = {
+            "schema": 1,
+            "riceVersion": "0.1.0",
+            "installedAt": "2026-01-01T00:00:00Z",
+            "updatedAt": "2026-01-01T00:00:00Z",
+            "backupId": "none",
+            "completed": True,
+            "payload": {},
+            "components": {"openagentisland": True, "driftwmWs": True,
+                            "riceAssets": True, "icons": True, "fonts": True,
+                            "scripts": True, "driftwmConfig": "replace",
+                            "agentBridge": False, "sideButtons": False,
+                            "performance": True, "runtime": True},
+            "config": {},
+            "options": {"components": {"driftwmConfig": "replace"}, "reload": False},
+            "performance": {"preset": "frosted"},
+            "defaults": {
+                "keybindings": {"mod+x": "spawn qs -c driftwm-ws ipc call pallet open"},
+                "effects": {"blur_radius": 4, "blur_strength": 0.9,
+                            "animate_blur_fps": 10},
+                "background": {"type": "shader",
+                               "path": f"{home}/.config/driftwm-ws/generated/bg-boxes.glsl",
+                               "animate_fps": 30},
+            },
+            "runtimePath": str(home / ".local/share/driftwm-rice/releases/0.1.0"),
+            "migrationsApplied": [],
+            "previous": None,
+            "steps": {},
+        }
+        (home / ".local/state/driftwm-rice").mkdir(parents=True, exist_ok=True)
+        (home / ".local/state/driftwm-rice/manifest.json").write_text(
+            json.dumps(manifest), encoding="utf-8")
+
+        proc = run_engine(self.env, ["update", "--file", str(self.tarball), "--yes", "--json"])
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        res = last_result(parse_ndjson(proc.stdout))
+        self.assertTrue(res.get("ok"), res)
+        self.assertEqual(res["version"], "0.2.0")
+
+        cfg_text = cfg_path.read_text(encoding="utf-8")
+        # personal post-install content survived
+        self.assertIn("[[outputs]]", cfg_text)
+        self.assertIn('name = "DP-2"', cfg_text)
+        self.assertIn("scale = 1.5", cfg_text)
+        # merge happened, not a re-render: a shipped binding the fake config
+        # lacked (and old defaults never had) was added from the fragment
+        self.assertIn('"mod+space" = "spawn qs -c driftwm-ws ipc call pallet openFiles"',
+                      cfg_text)
+        # rice-owned keys still present
+        self.assertIn('"mod+x" = "spawn qs -c driftwm-ws ipc call pallet open"', cfg_text)
+        # settings + calendars untouched
+        self.assertTrue((home / ".config/driftwm-rice/settings.json").exists()
+                        or not (home / ".config/driftwm-rice").exists())
+
     def test_update_requires_confirmation_without_tty(self):
         self._install_v1()
         # no --yes and stdin not a tty: engine must refuse before mutating

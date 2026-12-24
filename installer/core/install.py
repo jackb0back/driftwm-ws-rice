@@ -1034,6 +1034,13 @@ def step_install_driftwm_config(env: Env, backup: Backup, options: dict, perf: d
     p = payload_dir() / "rice"
     existing = cfg_path.read_text(encoding="utf-8") if cfg_path.exists() else None
     old_manifest = options.get("_oldManifest")
+    # Replace is an install-time choice. Re-rendering the template over the
+    # config on every update would silently wipe everything the user added
+    # since (outputs, rules, binds, comments) — on update the user's config
+    # is authoritative and rice-owned keys advance via the 3-way merge.
+    if options.get("update") and mode == "replace":
+        mode = "merge"
+        res["notes"].append("replace was recorded at install time; update merged rice-owned keys instead of re-rendering the template")
     prev_keys = prev_effects = prev_background = None
     if isinstance(old_manifest, dict):
         prev_defaults = old_manifest.get("defaults") or {}
