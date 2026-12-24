@@ -618,6 +618,15 @@ def _spawn_qs(env: Env, config: str) -> None:
         pass
 
 
+def _has_wayland_session() -> bool:
+    """True when this process can talk to a Wayland compositor.
+
+    Spawning `qs` from an SSH/TTY run fails without WAYLAND_DISPLAY even
+    though the user's graphical session (and its qs-keep watchers) is alive.
+    """
+    return bool(os.environ.get("WAYLAND_DISPLAY") or os.environ.get("WAYLAND_SOCKET"))
+
+
 def activation_disabled(env: Env, options: dict) -> bool:
     if os.environ.get("DRIFTWM_RICE_NO_RELOAD"):
         return True
@@ -643,7 +652,34 @@ def activate_config(env: Env, config: str, emit=None) -> dict:
     # small settle to let the compositor drop old surfaces
     time.sleep(0.15)
     keep_running = _qs_keep_running(env, config)
+    if keep_running and not _has_wayland_session():
+        # Headless run (SSH/TTY): we cannot spawn Wayland clients ourselves,
+        # but the session's qs-keep watcher relaunches the killed instance
+        # with the session environment within one 10s poll. Wait for it
+        # instead of failing activation — which would roll back a good
+        # install just because the updater ran over SSH.
+        deadline = time.time() + 14.0
+        alive = []
+        while time.time() < deadline:
+            alive = _instances_for(list_qs_instances(env), config)
+            if alive:
+                break
+            time.sleep(0.25)
+        if not alive:
+            return {"config": config, "status": "error",
+                    "detail": f"{config} not relaunched by qs-keep; check qs logs"}
+        # verify it stays alive briefly (parse errors usually exit fast)
+        time.sleep(0.7)
+        still = _instances_for(list_qs_instances(env), config)
+        if not still:
+            return {"config": config, "status": "error",
+                    "detail": f"{config} started then exited; check qs logs"}
+        return {"config": config, "status": "ok", "pid": still[0].get("pid"),
+                "detail": "restarted by qs-keep (headless run)"}
     if not keep_running:
+        if not _has_wayland_session():
+            return {"config": config, "status": "skipped",
+                    "detail": "no Wayland session in this environment; shells not restarted"}
         _spawn_qs_keep(env, config)
         deadline = time.time() + 1.5
         spawned = False
