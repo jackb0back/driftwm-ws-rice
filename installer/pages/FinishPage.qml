@@ -131,6 +131,48 @@ Item {
 
                 Card {
                     Layout.fillWidth: true
+                    title: "Connect your Google Calendar"
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: 6
+                        Text {
+                            Layout.fillWidth: true
+                            text: "The calendar tab starts empty until you connect a calendar. In Google Calendar (web): Settings → your calendar → “Integrate calendar” → copy the secret iCal address, then list it in"
+                            color: Theme.text
+                            font.family: Theme.fontMain
+                            font.pixelSize: 11
+                            wrapMode: Text.WordWrap
+                            lineHeight: 1.25
+                        }
+                        Text {
+                            Layout.fillWidth: true
+                            text: "~/.config/illogical-impulse/calendars.json"
+                            color: Theme.accent
+                            font.family: Theme.fontMono
+                            font.pixelSize: 11
+                        }
+                        Text {
+                            Layout.fillWidth: true
+                            text: '{ "calendars": [ { "name": "Personal", "url": "…basic.ics", "color": "" } ] }'
+                            color: Theme.textMuted
+                            font.family: Theme.fontMono
+                            font.pixelSize: 10
+                            wrapMode: Text.WrapAnywhere
+                        }
+                        Text {
+                            Layout.fillWidth: true
+                            text: "The calendar tab itself shows these same instructions while nothing is connected. An existing calendars.json is never modified by install, update or rollback."
+                            color: Theme.textMuted
+                            font.family: Theme.fontMain
+                            font.pixelSize: 11
+                            wrapMode: Text.WordWrap
+                            lineHeight: 1.25
+                        }
+                    }
+                }
+
+                Card {
+                    Layout.fillWidth: true
                     title: "If something didn't apply live"
                     Text {
                         Layout.fillWidth: true

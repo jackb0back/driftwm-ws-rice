@@ -8,7 +8,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from tests.common import REPO, fixture_env, install_options, write_fixture
+from tests.common import REPO, RICE_VERSION, fixture_env, install_options, write_fixture
 
 INSTALL_SH = REPO / "install.sh"
 LAUNCHER = REPO / "launcher" / "driftwm-rice"
@@ -46,7 +46,7 @@ class TestEntryScripts(unittest.TestCase):
         proc = self._run(["bash", str(LAUNCHER), "help"], env=env)
         self.assertIn("driftwm-rice", proc.stdout)
         proc = self._run(["bash", str(LAUNCHER), "version"], env=env)
-        self.assertEqual(proc.stdout.strip(), "0.1.0")
+        self.assertEqual(proc.stdout.strip(), RICE_VERSION)
         # detect via launcher -> engine forwarding
         proc = self._run(["bash", str(LAUNCHER), "detect"], env=env)
         self.assertEqual(proc.returncode, 0, proc.stderr)
@@ -67,14 +67,14 @@ class TestEntryScripts(unittest.TestCase):
         launcher_installed = self.home / ".local/bin/driftwm-rice"
         self.assertTrue(launcher_installed.is_file())
         proc = self._run(["bash", str(launcher_installed), "version"], env=env)
-        self.assertEqual(proc.stdout.strip(), "0.1.0")
+        self.assertEqual(proc.stdout.strip(), RICE_VERSION)
         proc = self._run(["bash", str(launcher_installed), "status"], env=env)
         self.assertEqual(proc.returncode, 0, proc.stderr)
         status = json.loads(proc.stdout)
         self.assertTrue(status["installed"])
-        self.assertEqual(status["installedVersion"], "0.1.0")
+        self.assertEqual(status["installedVersion"], RICE_VERSION)
         self.assertEqual(status["runtimePath"],
-                         str(self.home / ".local/share/driftwm-rice/releases/0.1.0"))
+                         str(self.home / ".local/share/driftwm-rice/releases" / RICE_VERSION))
 
 
 if __name__ == "__main__":

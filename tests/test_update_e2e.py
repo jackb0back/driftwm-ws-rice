@@ -15,6 +15,7 @@ import unittest
 from pathlib import Path
 
 from tests.common import (
+    RICE_VERSION,
     REPO,
     fixture_env,
     install_options,
@@ -132,15 +133,15 @@ class TestUpdateE2E(unittest.TestCase):
         # ---- check-update: feed same version, then newer via HTTP ---------
         same_feed = self.home / "same.json"
         same_feed.write_text(json.dumps({
-            "version": "0.1.0", "tarballUrl": "", "sha256": "", "notes": "current",
+            "version": RICE_VERSION, "tarballUrl": "", "sha256": "", "notes": "current",
         }), encoding="utf-8")
         env_same = fixture_env(home, {"DRIFTWM_RICE_UPDATE_FEED": same_feed.as_uri()})
         proc = run_engine(env_same, ["check-update"])
         self.assertEqual(proc.returncode, 0, proc.stderr)
         chk = json.loads(proc.stdout)
         self.assertTrue(chk["ok"])
-        self.assertEqual(chk["currentVersion"], "0.1.0")
-        self.assertEqual(chk["latestVersion"], "0.1.0")
+        self.assertEqual(chk["currentVersion"], RICE_VERSION)
+        self.assertEqual(chk["latestVersion"], RICE_VERSION)
         self.assertFalse(chk["newer"])
         self.assertFalse(chk["available"])
 
@@ -149,7 +150,7 @@ class TestUpdateE2E(unittest.TestCase):
         self.assertEqual(proc.returncode, 0, proc.stderr)
         chk = json.loads(proc.stdout)
         self.assertTrue(chk["ok"], chk)
-        self.assertEqual(chk["currentVersion"], "0.1.0")
+        self.assertEqual(chk["currentVersion"], RICE_VERSION)
         self.assertEqual(chk["latestVersion"], "0.2.0")
         self.assertTrue(chk["available"])
         self.assertEqual(chk["sha256"], self.sha)
@@ -200,7 +201,7 @@ class TestUpdateE2E(unittest.TestCase):
         prep = last_result(parse_ndjson(proc.stdout))
         self.assertTrue(prep.get("ok"), prep)
         self.assertEqual(prep["version"], "0.2.0")
-        self.assertEqual(prep["fromVersion"], "0.1.0")
+        self.assertEqual(prep["fromVersion"], RICE_VERSION)
         self.assertEqual(prep["sha256"], self.sha)
         self.assertEqual(prep["expectedSha256"], self.sha)
         self.assertIn("Test updater notes", prep["notes"])
@@ -214,7 +215,7 @@ class TestUpdateE2E(unittest.TestCase):
         self.assertTrue((release_dir.parent / "meta.json").is_file())
         self.assertTrue((release_dir.parent / "tarball.tar.zst").is_file())
         self.assertEqual(json.loads((home / ".local/state/driftwm-rice/manifest.json")
-                                    .read_text())["riceVersion"], "0.1.0")
+                                    .read_text())["riceVersion"], RICE_VERSION)
 
         # ---- apply staged release -----------------------------------------
         proc = run_engine(env_http, ["apply-update", "--staged", str(release_dir)])
@@ -230,7 +231,7 @@ class TestUpdateE2E(unittest.TestCase):
         manifest = json.loads((home / ".local/state/driftwm-rice/manifest.json").read_text())
         self.assertEqual(manifest["riceVersion"], "0.2.0")
         self.assertTrue(manifest["completed"])
-        self.assertEqual(manifest["previous"]["riceVersion"], "0.1.0")
+        self.assertEqual(manifest["previous"]["riceVersion"], RICE_VERSION)
         self.assertEqual(manifest["migrationsApplied"], ["0001_baseline.py"])
         self.assertEqual(manifest["performance"]["frostedGlass"], False)
         self.assertEqual(manifest["performance"]["shaderAnimateFps"], 5)
@@ -279,12 +280,12 @@ class TestUpdateE2E(unittest.TestCase):
         rb = last_result(parse_ndjson(proc.stdout))
         self.assertTrue(rb.get("ok"), rb)
         self.assertEqual(rb["rolledBackVersion"], "0.2.0")
-        self.assertEqual(rb["previousVersion"], "0.1.0")
-        self.assertEqual(rb["restoredManifest"]["riceVersion"], "0.1.0")
+        self.assertEqual(rb["previousVersion"], RICE_VERSION)
+        self.assertEqual(rb["restoredManifest"]["riceVersion"], RICE_VERSION)
         manifest = json.loads((home / ".local/state/driftwm-rice/manifest.json").read_text())
-        self.assertEqual(manifest["riceVersion"], "0.1.0")
+        self.assertEqual(manifest["riceVersion"], RICE_VERSION)
         self.assertEqual(current.resolve(),
-                         (home / ".local/share/driftwm-rice/releases/0.1.0").resolve())
+                         (home / ".local/share/driftwm-rice/releases" / RICE_VERSION).resolve())
         self.assertEqual((home / ".config/driftwm-rice/settings.json").read_text(),
                          before["settings"])
         self.assertEqual((home / ".config/driftwm/config.toml").read_text(), before["config"])
@@ -303,7 +304,7 @@ class TestUpdateE2E(unittest.TestCase):
         self.assertIn("updateResult", res_upd)
         manifest = json.loads((home / ".local/state/driftwm-rice/manifest.json").read_text())
         self.assertEqual(manifest["riceVersion"], "0.2.0")
-        self.assertEqual(manifest["previous"]["riceVersion"], "0.1.0")
+        self.assertEqual(manifest["previous"]["riceVersion"], RICE_VERSION)
         self.assertEqual((home / ".config/driftwm-rice/settings.json").read_text(),
                          before["settings"])
         # config: user edits kept; old shipped background fps (30) advanced to
@@ -351,7 +352,7 @@ class TestUpdateE2E(unittest.TestCase):
         self.assertIn("confirmation required", proc.stderr)
         manifest = json.loads((self.home / ".local/state/driftwm-rice/manifest.json")
                               .read_text())
-        self.assertEqual(manifest["riceVersion"], "0.1.0")
+        self.assertEqual(manifest["riceVersion"], RICE_VERSION)
 
     def test_update_check_unknown_feed_reports_error_json(self):
         # placeholder GitHub repo => check-update reports structured error, rc 0

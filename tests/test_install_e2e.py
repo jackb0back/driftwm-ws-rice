@@ -8,6 +8,7 @@ import unittest
 from pathlib import Path
 
 from tests.common import (
+    RICE_VERSION,
     fixture_env,
     install_options,
     last_result,
@@ -72,7 +73,7 @@ class TestInstallE2E(unittest.TestCase):
                      "driftwmConfig", "performance", "runtime"):
             self.assertIn(step, res["steps"])
         manifest = json.loads((home / ".local/state/driftwm-rice/manifest.json").read_text())
-        self.assertEqual(manifest["riceVersion"], "0.1.0")
+        self.assertEqual(manifest["riceVersion"], RICE_VERSION)
         self.assertTrue(manifest["completed"])
         self.assertEqual(manifest["backupId"], res["backupId"])
         applied = manifest.get("migrationsApplied", [])
@@ -141,7 +142,7 @@ class TestInstallE2E(unittest.TestCase):
         self.assertTrue((home / ".local/share/driftwm-rice/shaders/blobs.glsl").is_file())
         for script in ("qs-keep", "driftwm-colorpick"):
             self.assertTrue(os.access(home / ".local/bin" / script, os.X_OK))
-        release = home / ".local/share/driftwm-rice/releases/0.1.0"
+        release = home / ".local/share/driftwm-rice/releases" / RICE_VERSION
         self.assertTrue((release / "installer/engine.py").is_file())
         current = home / ".local/share/driftwm-rice/current"
         self.assertTrue(current.is_symlink())
@@ -162,7 +163,7 @@ class TestInstallE2E(unittest.TestCase):
         self.assertEqual(proc.returncode, 0, proc.stderr)
         status = json.loads(proc.stdout)
         self.assertTrue(status["installed"])
-        self.assertEqual(status["installedVersion"], "0.1.0")
+        self.assertEqual(status["installedVersion"], RICE_VERSION)
         self.assertTrue(status["detect"]["installed"])
 
         # ---- rollback -----------------------------------------------------
@@ -170,7 +171,7 @@ class TestInstallE2E(unittest.TestCase):
         self.assertEqual(proc.returncode, 0, proc.stderr)
         rb = last_result(parse_ndjson(proc.stdout))
         self.assertTrue(rb.get("ok"), rb)
-        self.assertEqual(rb["rolledBackVersion"], "0.1.0")
+        self.assertEqual(rb["rolledBackVersion"], RICE_VERSION)
         self.assertFalse((home / ".local/state/driftwm-rice/manifest.json").exists())
         # original openagentisland symlink restored
         self.assertTrue(orig_link.is_symlink())

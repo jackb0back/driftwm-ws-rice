@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.1.1
+
+- GPU support in the bottom-left island: vendor-detected GPU ring
+  (`developer_board`, red past 95% utilization), utilization chart and
+  VRAM/temperature row in the expanded view. NVIDIA via `nvidia-smi`
+  (with a numeric-probe guard against broken drivers), AMD via amdgpu
+  sysfs, hidden entirely on GPUs that expose nothing readable
+  (e.g. Intel iGPUs).
+- Calendar setup guidance: the calendar tab's empty state now walks
+  through connecting a Google Calendar (secret iCal address →
+  `~/.config/illogical-impulse/calendars.json`), the installer's Finish
+  page has a "Connect your Google Calendar" card, and the README has a
+  full calendar section.
+- Updater feed hardening from 0.1.0 → GitHub releases of this repo with
+  asset-based fallbacks.
+
 ## 0.1.0
 
 First release of driftwm-rice.

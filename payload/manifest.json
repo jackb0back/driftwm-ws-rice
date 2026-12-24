@@ -1,11 +1,11 @@
 {
   "schema": 1,
-  "riceVersion": "0.1.0",
-  "generatedAt": "2026-12-24T02:40:11Z",
+  "riceVersion": "0.1.1",
+  "generatedAt": "2026-12-24T02:41:52Z",
   "sources": {
     "openagentisland": {
-      "commit": "5653abc9964fb8eb0059b92af21337d71db89f36",
-      "subject": "Bottom-left island: GPU ring + chart for NVIDIA/AMD"
+      "commit": "b32b926192411e7174518faea05a0126996211a5",
+      "subject": "CalendarTab: setup guide as the empty state when no calendar is connected"
     },
     "driftwm-ws": {
       "commit": "39e736bcc04cc6381d101acd78e0df5b489983d2",
@@ -14,7 +14,7 @@
   },
   "components": {
     "openagentisland": {
-      "treeHash": "6bf6173cc3aec3add830af3b9abc9d67d7e40533f7bb20c13fc2b072101eb513",
+      "treeHash": "7a7e681886a1aa524b0ea4f1aa7bcc88934763b0d6a5362c100fe8546b882e6f",
       "files": 948
     },
     "driftwm-ws": {
@@ -570,7 +570,7 @@
     "openagentisland/quickshell/modules/ii/island/AgentSpinner.qml": "a8e171c1d19bf1f83c2cc4126fa14c2346281725b98233e06fff3edd640e9d38",
     "openagentisland/quickshell/modules/ii/island/AgentStatusText.qml": "1dc34a75a9cbbc69f966a07dac223da1bc0aa55d226965e7e58ee944920b6d65",
     "openagentisland/quickshell/modules/ii/island/AgentSurface.qml": "d3b78c9c91aff2b2c2c2ebbd486f360aaa32013790fb8939ac63033e01366699",
-    "openagentisland/quickshell/modules/ii/island/CalendarTab.qml": "14f5865b81974bd2b8c28c7a9c49a4d05295c83fbfb376869524eee06f1c04d0",
+    "openagentisland/quickshell/modules/ii/island/CalendarTab.qml": "abf5c3f04a06c77682243d8d7960cb83ef43fbe41c0b34fbeac09616a0bea632",
     "openagentisland/quickshell/modules/ii/island/DashboardPlaceholder.qml": "6be3f98adc492fc895ffee098730a629c5e22aea5a3b18eb2a88bcd2c2836192",
     "openagentisland/quickshell/modules/ii/island/DashboardSurface.qml": "6aa0156e6425763a41777e81a1c8d8dc80a39eda0f09e22f6070e04273552194",
     "openagentisland/quickshell/modules/ii/island/Island.qml": "3f241b2e68f76c12dda52a1ed3ef33f5c43fe249202b13f473577329e488f5c9",

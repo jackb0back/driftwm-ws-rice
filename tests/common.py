@@ -10,6 +10,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 ENGINE = REPO / "installer" / "engine.py"
+RICE_VERSION = json.loads((REPO / "installer" / "version.json").read_text(encoding="utf-8"))["riceVersion"]
 if Path("/usr/bin/python3").exists():
     PYTHON = "/usr/bin/python3"
 else:

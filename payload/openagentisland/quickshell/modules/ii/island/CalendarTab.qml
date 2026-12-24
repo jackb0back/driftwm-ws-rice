@@ -200,7 +200,58 @@ Item {
                         visible: agendaCard.dayEvents.length === 0
                         Layout.fillWidth: true
                         Layout.fillHeight: true
+
+                        // No calendar connected at all — the empty state
+                        // doubles as the setup guide so the fix for "why is
+                        // this empty" lives where the question gets asked.
                         ColumnLayout {
+                            visible: CalendarEvents.sources.length === 0
+                            anchors.centerIn: parent
+                            spacing: 6
+                            width: Math.min(parent.width - 24, 300)
+
+                            MaterialSymbol {
+                                Layout.alignment: Qt.AlignHCenter
+                                text: "calendar_add_on"
+                                iconSize: 30
+                                color: IslandStyle.subtextColor
+                            }
+                            StyledText {
+                                Layout.alignment: Qt.AlignHCenter
+                                text: "No calendar connected"
+                                font.pixelSize: Appearance.font.pixelSize.small
+                                font.weight: Font.DemiBold
+                                color: IslandStyle.textColor
+                            }
+                            StyledText {
+                                Layout.fillWidth: true
+                                text: "In Google Calendar: Settings → your calendar → “Integrate calendar” → copy the secret iCal address, then list it in"
+                                font.pixelSize: Appearance.font.pixelSize.smaller
+                                color: IslandStyle.subtextColor
+                                wrapMode: Text.WordWrap
+                                horizontalAlignment: Text.AlignHCenter
+                            }
+                            StyledText {
+                                Layout.alignment: Qt.AlignHCenter
+                                text: "~/.config/illogical-impulse/calendars.json"
+                                font.pixelSize: Appearance.font.pixelSize.small
+                                font.family: Appearance.font.family.monospace
+                                color: IslandStyle.accent
+                            }
+                            StyledText {
+                                Layout.fillWidth: true
+                                text: '{ "calendars": [ { "name": "Personal", "url": "…basic.ics", "color": "" } ] }'
+                                font.pixelSize: Appearance.font.pixelSize.smaller
+                                font.family: Appearance.font.family.monospace
+                                color: IslandStyle.subtextColor
+                                wrapMode: Text.WordWrap
+                                horizontalAlignment: Text.AlignHCenter
+                            }
+                        }
+
+                        // Calendars are connected — this day is just free.
+                        ColumnLayout {
+                            visible: CalendarEvents.sources.length > 0
                             anchors.centerIn: parent
                             spacing: 4
                             MaterialSymbol { Layout.alignment: Qt.AlignHCenter; text: "event_busy"; iconSize: 28; color: IslandStyle.subtextColor }

@@ -166,6 +166,46 @@ driftwm-rice apply-performance --settings '{"performance":{"preset":"solid"}}'
 available as `--no-reload` / `"reload": false` in options) for tests/headless
 runs.
 
+## Google Calendar (calendar widget)
+
+The notch's calendar tab starts empty until you connect a calendar — the tab
+itself shows these instructions while nothing is configured.
+
+1. Open [calendar.google.com](https://calendar.google.com) → gear icon →
+   **Settings** → under *Settings for my calendars* pick the calendar.
+2. Scroll to **Integrate calendar** and copy the **Secret address in iCal
+   format** (`https://calendar.google.com/calendar/ical/…/basic.ics`). This
+   URL grants read access to the whole calendar — treat it like a password.
+3. List it in `~/.config/illogical-impulse/calendars.json`:
+
+   ```json
+   {
+     "calendars": [
+       { "name": "Personal", "url": "https://calendar.google.com/calendar/ical/…/basic.ics", "color": "" },
+       { "name": "Work",     "url": "https://calendar.google.com/calendar/ical/…/basic.ics", "color": "#039BE5" }
+     ]
+   }
+   ```
+
+`name` labels its events; an empty `color` gives each event a stable colour
+from the Google event palette (hash of its UID), or set one hex colour for
+the whole calendar. The parser handles recurring events (`RRULE` with
+INTERVAL/COUNT/UNTIL/BYDAY), `EXDATE`, `RECURRENCE-ID` overrides and all-day
+events over a ±120/200-day window.
+
+Notes:
+
+- Saving the file usually hot-reloads; if events don't appear within a
+  minute, restart the shell (`kill $(qs list --all | grep -A5
+  'openagentisland/shell.qml' | grep 'Process ID' | awk '{print $3}')` —
+  qs-keep relaunches it immediately). Editors that save via rename can drop
+  the file watch.
+- If events suddenly vanish, the secret address may have been reset (Google
+  rotates it) or the network can't reach `calendar.google.com`.
+- The installer never touches an existing `calendars.json` — fresh installs
+  only create an empty template when it's absent, and installs, updates and
+  rollbacks preserve your file byte-for-byte.
+
 ## Safety / backups / rollback
 
 - Engine runs as the normal user and refuses root; only `pacman` package
